@@ -1,6 +1,7 @@
 #!/bin/bash
 # refresh.sh — rebuild the scouting card from live Statcast + StatsAPI.
-# Driven by launchd (see com.elliot.pitcher-report.plist); safe to run by hand.
+# Run by hand for a local build. The daily refresh is CI (.github/workflows/
+# refresh.yml); there is deliberately no launchd job — see CLAUDE.md.
 
 set -uo pipefail
 # Resolve our own location so a clone works anywhere, on anyone's machine.
@@ -9,7 +10,8 @@ PY="${PYTHON:-$(command -v python3)}"
 [ -x "$PY" ] || { echo "python3 not found on PATH"; exit 1; }
 LOG="$DIR/refresh.log"
 LOCK="$DIR/.refresh.lock.d"
-SEASON="${SEASON:-2026}"
+# Blank = let build_cards.py derive the season in progress (default_season()).
+SEASON="${SEASON:-}"
 MIN_IP="${MIN_IP:-20}"
 
 cd "$DIR" || exit 1
@@ -31,11 +33,14 @@ if [ -f "$LOG" ] && [ "$(wc -l <"$LOG")" -gt 800 ]; then
   tail -n 400 "$LOG" >"$LOG.tmp" && mv "$LOG.tmp" "$LOG"
 fi
 
-say "── refresh start (season $SEASON, min IP $MIN_IP)"
+say "── refresh start (season ${SEASON:-auto}, min IP $MIN_IP)"
+
+SEASON_ARGS=()
+[ -n "$SEASON" ] && SEASON_ARGS=(--season "$SEASON")
 
 # Build to a temp file so a failed/partial fetch never clobbers a good card.
 TMP="$DIR/.cards.new.json"
-if ! "$PY" build_cards.py --season "$SEASON" --min-ip "$MIN_IP" --probable-days 2 \
+if ! "$PY" build_cards.py ${SEASON_ARGS[@]+"${SEASON_ARGS[@]}"} --min-ip "$MIN_IP" --probable-days 2 \
         --workers 5 --out "$TMP" >>"$LOG" 2>&1; then
   say "!! build_cards.py failed — keeping yesterday's card"
   rm -f "$TMP"; exit 1

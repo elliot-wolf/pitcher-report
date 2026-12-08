@@ -64,7 +64,27 @@ works from any clone. Logs to `refresh.log`.
 
 CI (`.github/workflows/refresh.yml`) runs the same build daily at 12:43 UTC and
 deploys to Pages, so the public site updates with no device involved. Use the
-Actions tab → "Run workflow" to rebuild on demand.
+Actions tab → "Run workflow" to rebuild on demand. (GitHub delays scheduled
+runs, often by hours; the run time drifting is normal.)
+
+**CI is the only automatic refresh.** There used to be a launchd agent
+(`com.elliot.pitcher-report`, 8:43am) running `refresh.sh` here, plus a
+scheduled Claude task that republished `pitcher-card.html` to a claude.ai
+artifact. Both were removed on 2026-12-08:
+
+- The launchd job never succeeded. This checkout lives in `~/Desktop`, and
+  macOS privacy protection (TCC) blocks launchd jobs from reading it. Every
+  run exited 126 with `refresh.sh: Operation not permitted`, so the local card
+  sat at September's build for three months without anyone noticing. If you ever need a
+  local scheduled build again, run it from a clone outside the protected
+  folders (`~/Library/Application Support/...`), not from this checkout.
+- The republish task could not work any more either. Since the split,
+  `pitcher-card.html` is only the index, so republishing it alone would
+  leave every pitcher but the default without heat maps. That artifact was
+  last published 2026-09-07 and is stale; the Pages site is the canonical copy.
+
+`refresh.sh` stays for manual local builds. Leave `SEASON` unset and it lets
+`build_cards.py` derive the season, the same as CI.
 
 Three things exist purely to keep that true unattended:
 
